@@ -1,0 +1,502 @@
+<div
+  class="flex size-full min-h-96 flex-col items-stretch gap-2.5 lg:h-platform-main-content-height lg:flex-row lg:justify-between"
+>
+  <!-- Left Section -->
+  <div
+    class="flex min-w-full flex-col items-stretch justify-between rounded-md border border-misc-stroke bg-gradient-to-b from-misc-blur/40 to-misc-blur/10 p-2.5 transition-all lg:min-w-96 xl:min-w-[32rem]"
+    [ngClass]="{ hidden: isChatExpanded }"
+  >
+    <!-- Chess Board And History Buttons Container -->
+    <div
+      class="mb-2 grid h-[3.875rem] grid-cols-2 items-center justify-center gap-3 rounded-md"
+    >
+      <!-- Chess Board Button -->
+      <button
+        [ngClass]="{
+          'border-accent-500': isChessBoardActive,
+          'border-transparent hover:bg-background-400': !isChessBoardActive
+        }"
+        class="m-2.5 flex h-[2.625rem] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 transition-all"
+        (click)="toggleToChessBoard()"
+        >
+        <img
+          [src]="
+            isChessBoardActive
+              ? 'assets/img/icon/mateX/chess-board-active.svg'
+              : 'assets/img/icon/mateX/chess-board-inactive.svg'
+          "
+          alt="chess_board_icon"
+        />
+      </button>
+
+      <!-- Chat history Button -->
+      <button
+        [ngClass]="{
+          'border-accent-500': !isChessBoardActive,
+          'border-transparent hover:bg-background-400': isChessBoardActive
+        }"
+        class="m-2.5 flex h-[2.625rem] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 transition-all"
+        (click)="toggleToConversationsHistory(); getConversation()"
+        >
+        <img
+          [src]="
+            isChessBoardActive
+              ? 'assets/img/icon/mateX/history-inactive.svg'
+              : 'assets/img/icon/mateX/history-active.svg'
+          "
+          alt="conversation_history_icon"
+        />
+      </button>
+    </div>
+
+    <!-- Chess Board Container -->
+    <div
+    #chessBoardContainer
+      class="flex w-full grow flex-col items-stretch justify-between"
+      [ngClass]="{ hidden: !isChessBoardActive }"
+    >
+      <!-- Board -->
+      <div
+        class="flex w-full grow items-center justify-center"
+        dir="ltr"
+        >
+        <ngx-chess-board
+        #chessBoard
+      [lightTileColor]="lightTileColor"
+      [darkTileColor]="darkTileColor"
+      [pieceIcons]="getCustomPieceIcons()"
+      (moveChange)="moveCallback($event)"
+    ></ngx-chess-board>
+</div>
+
+      <div>
+        <!-- Board navigation bar -->
+        <div class="mb-2 mt-3 flex h-10 items-center justify-between">
+          <button
+          (click)="moveToFirst()"            
+          class="transition-all hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <img
+              src="assets/img/icon/mateX/moveToFirst.svg"
+              alt="move_to_first"
+            />
+          </button>
+
+          <button
+          (click)="undoMove()"
+            class="transition-all hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <img src="assets/img/icon/mateX/undoMove.svg" alt="undo_move" />
+          </button>
+
+          <button
+          (click)="moveForward()"          
+            class="transition-all hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <img
+              src="assets/img/icon/mateX/moveForward.svg"
+              alt="move_forward"
+            />
+          </button>
+
+          <button
+          (click)="moveToEnd()"   
+            class="transition-all hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <img src="assets/img/icon/mateX/moveToEnd.svg" alt="move_to_end" />
+          </button>
+        </div>
+
+        <!-- FEN and PGN input fields -->
+        <div class="flex flex-col items-start justify-start gap-2">
+          <!-- FEN input field -->
+          <div
+            class="flex items-center justify-start gap-5 self-stretch rounded-md p-2.5"
+          >
+            <label
+              for="fenInput"
+              class="w-10 text-center font-open-sans text-base font-normal leading-snug text-white"
+            >
+            FEN
+          </label>
+            <input
+              id="fenInput"
+              class="flex h-12 w-full flex-1 resize-none items-center space-x-4 overflow-auto rounded-md border border-misc-stroke-input bg-transparent p-2.5 shadow-inner focus:border-primary-500"
+              type="text"
+              [(ngModel)]="fenPosition"
+              (keyup.enter)="setFEN(fenPosition)"
+              placeholder="Enter FEN"
+            />
+          </div>
+
+          <!-- PGN input field -->
+          <div
+            class="flex items-start justify-start gap-5 self-stretch rounded-md p-2.5"
+          >
+            <label
+              for="pgnInput"
+              class="w-10 text-center font-open-sans text-base font-normal leading-snug text-white"
+            >
+            PGN
+          </label>
+
+            <textarea
+              #pgnTextarea
+              id="pgnInput"
+              class="flex h-16 w-full flex-1 resize-none items-start space-x-4 overflow-auto rounded-md border border-misc-stroke-input bg-transparent p-2.5 shadow-inner focus:border-primary-500"
+              type="text"
+              [(ngModel)]="pgnPosition"
+              (keyup.enter)="setPGN(pgnPosition)"
+              [placeholder]="'Enter PFN'"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Container -->
+    @if (!isChessBoardActive) {
+      <div class="flex max-h-full grow flex-col overflow-y-auto">
+        <!-- Pinned conversations -->
+        <div class="mb-3 flex flex-col items-start justify-start gap-1.5">
+          <div
+            class="font-open-sans text-sm font-medium leading-snug text-white"
+          >
+          Pinned conversations          </div>
+
+          @if (pinnedConversations.length === 0) {
+            <div class="text-xs font-normal leading-snug text-background-200">
+              You have no pinned conversations.            </div>
+          } @else {
+            @for (conversation of pinnedConversations; track conversation.id) {
+              <div
+                class="flex cursor-pointer items-center justify-between self-stretch rounded-md bg-misc-blur p-3"
+                (click)="
+                getMessagesRecursive(
+                  conversation.id,
+                  conversation.recent_message_id
+                );
+                updateSelectedConversationTitle(conversation.title)
+              "
+                  (keydown.enter)="
+                  updateSelectedConversationTitle(conversation.title)
+                "
+                tabindex="0"
+              >
+                <div class="flex items-center justify-start gap-3">
+                  <div class="relative size-5">
+                    <img src="assets/img/icon/mateX/chat.svg" alt="chat_icon" />
+                  </div>
+                  <input
+                    title="Conversation Title"
+                    class="cursor-pointer border-none bg-misc-blur font-open-sans text-sm font-normal leading-snug text-white"
+                    [(ngModel)]="conversation.title"
+                    (keydown.enter)="updateConversationTitleById(conversation)"
+                    (click)="$event.stopPropagation()"
+                    #titleInput
+                  />
+                </div>
+                <div class="flex items-center justify-start gap-1.5">
+                  <button
+                    class="relative size-5"
+                    (click)="titleInput.focus(); $event.stopPropagation()"
+                  >
+                    <img src="assets/img/icon/mateX/edit.svg" alt="edit_icon" />
+                  </button>
+                  <button
+                    class="relative size-5"
+                    (click)="updatePinnedConversationById(conversation)"
+                  >
+                    <img src="assets/img/icon/mateX/pin.svg" alt="pin_icon" />
+                  </button>
+                  <button
+                    class="relative size-5"
+                    (click)="deleteConversationById(conversation)"
+                  >
+                    <img
+                      src="assets/img/icon/mateX/delete.svg"
+                      alt="delete_icon"
+                    />
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+
+        <!-- Unpinned conversations -->
+        <div class="mb-3 flex flex-col items-start justify-start gap-1.5">
+          <div
+            class="font-open-sans text-sm font-medium leading-snug text-white"
+          >
+          Unpinned conversations
+          </div>
+
+          @if (unpinnedConversations.length === 0) {
+            <div class="text-xs font-normal leading-snug text-background-200">
+              You have no recorded conversations.
+            </div>
+          } @else {
+            @for (
+              conversation of unpinnedConversations;
+              track conversation.id
+            ) {
+              <div
+                class="flex cursor-pointer items-center justify-between self-stretch rounded-md bg-misc-blur p-3"
+                (click)="
+                getMessagesRecursive(
+                  conversation.id,
+                  conversation.recent_message_id
+                );
+                updateSelectedConversationTitle(conversation.title)
+              "
+                  (keydown.enter)="
+                  updateSelectedConversationTitle(conversation.title)
+                "
+                tabindex="0"
+              >
+                <div class="flex items-center justify-start gap-3">
+                  <div class="relative size-5">
+                    <img src="assets/img/icon/mateX/chat.svg" alt="chat_icon" />
+                  </div>
+                  <input
+                    title="Conversation Title"
+                    class="cursor-pointer border-none bg-misc-blur font-open-sans text-sm font-normal leading-snug text-white"
+                    [(ngModel)]="conversation.title"
+                    (keydown.enter)="updateConversationTitleById(conversation)"
+                    (click)="$event.stopPropagation()"
+                    #titleInput
+                  />
+                </div>
+                <div class="flex items-center justify-start gap-1.5">
+                  <button
+                    class="relative size-5"
+                    (click)="titleInput.focus(); $event.stopPropagation()"
+                  >
+                    <img src="assets/img/icon/mateX/edit.svg" alt="edit_icon" />
+                  </button>
+                  <button
+                    class="relative size-5"
+                    (click)="updatePinnedConversationById(conversation)"
+                  >
+                    <img
+                      src="assets/img/icon/mateX/unpin.svg"
+                      alt="unpin_icon"
+                    />
+                  </button>
+                  <button
+                    class="relative size-5"
+                    (click)="deleteConversationById(conversation)"
+                  >
+                    <img
+                      src="assets/img/icon/mateX/delete.svg"
+                      alt="delete_icon"
+                    />
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Right Section -->
+  <div class="sticky flex h-full grow flex-col gap-y-3 transition-all">
+    <!-- Top section -->
+    <div class="flex w-full flex-col gap-y-3">
+      <!-- New Chat Button -->
+      <button
+        class="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 shadow transition-all hover:opacity-80"
+        (click)="startNewDiscussion()"
+      >
+        <img src="assets/img/icon/mateX/add.svg" alt="add_icon" />
+        <div
+          class="text-center font-open-sans text-base font-medium leading-snug text-black"
+        >
+        New Chat        
+        </div>
+      </button>
+
+      <!-- Chat Title -->
+      <div
+        class="flex min-h-[3.875rem] items-center justify-between rounded-t-md bg-background-500 px-2.5 shadow backdrop-blur-lg"
+      >
+        <!-- Expand Chat Button -->
+        <div class="flex-1">
+          <button
+            (click)="toggleChatExpansion()"
+            class="transition-all hover:opacity-60"
+          >
+            <img
+              [src]="
+                isChatExpanded
+                  ? 'assets/img/icon/mateX/expand_down.svg'
+                  : 'assets/img/icon/mateX/expand.svg'
+              "
+              alt="expand_chat"
+            />
+          </button>
+        </div>
+
+        <!-- Current conversation title -->
+        <div
+          class="text-center font-open-sans text-lg font-medium leading-snug text-white"
+        >
+        {{ selectedConversationTitle }}
+      </div>
+        <div class="flex-1"></div>
+      </div>
+    </div>
+
+    <!-- Chat content -->
+    <div #chatContainer class="max-h-full overflow-auto">
+      @for (message of chatMessages; track $index) {
+        <div #messageElement>
+          @if (message.role === "user") {
+            <!-- User Message -->
+            <div
+              (click)="
+                updateBoardFromMessage(message); $event.stopPropagation()
+              "
+              (keyup.enter)="
+                updateBoardFromMessage(message); $event.stopPropagation()
+              "
+              tabindex="0"
+              class="mb-4 flex cursor-pointer items-start justify-end gap-3"
+            >
+              <div
+                class="flex flex-col items-start gap-2 rounded-md bg-misc-blur p-2.5 backdrop-blur-2xl"
+              >
+                <div class="text-base font-normal leading-6 text-white">
+                  {{ message.content }}
+                </div>
+              </div>
+              <img
+                class="relative h-9 w-9 rounded-full"
+                src="assets/img/icon/dashboard-profile.png"
+                alt="user_photo"
+              />
+            </div>
+
+            <!-- Loading message skeleton -->
+            @if (message.isLoading) {
+              <div
+                class="mb-3 flex w-full max-w-sm items-start justify-between gap-x-4 rounded-md border bg-background-500/80 p-4 shadow backdrop-blur-lg"
+              >
+                <img
+                  class="size-9 animate-pulse delay-200 duration-1000"
+                  src="assets/img/icon/mateX/chat-bot.png"
+                  alt="chat_bot_image"
+                />
+                <div class="flex-1 space-y-6 py-1">
+                  <div
+                    class="h-2 animate-pulse rounded bg-white backdrop-blur-lg delay-200 duration-1000"
+                  ></div>
+                  <div class="space-y-3">
+                    <div class="grid grid-cols-3 gap-4">
+                      <div
+                        class="col-span-2 h-2 animate-pulse rounded bg-white backdrop-blur-lg delay-500 duration-1000"
+                      ></div>
+                      <div
+                        class="col-span-1 h-2 animate-pulse rounded bg-white backdrop-blur-lg delay-500 duration-1000"
+                      ></div>
+                    </div>
+                    <div
+                      class="h-2 animate-pulse rounded bg-white backdrop-blur-lg delay-700 duration-1000"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            }
+          }
+
+          <!-- Chatbot Message -->
+          @if (message.role === "chatbot") {
+            <div class="mb-4 flex items-start justify-start gap-3">
+              <img
+                class="size-9 min-h-9 min-w-9"
+                src="assets/img/icon/mateX/chat-bot.png"
+                alt="chat_bot_image"
+              />
+              <div
+                class="flex flex-col items-end gap-2 rounded-md bg-misc-blur p-2.5 backdrop-blur-2xl"
+              >
+                <div class="text-base font-normal leading-6 text-white">
+                  {{ message.content }}
+                </div>
+                <div
+                  class="flex h-9 w-[108px] items-center justify-center gap-3 rounded-sm bg-misc-blur p-1.5"
+                >
+                  <button
+                    class="relative size-6"
+                    (click)="copyMessageContent(message.content)"
+                  >
+                    <img
+                      src="assets/img/icon/mateX/copy.svg"
+                      alt="copy_image"
+                    />
+                  </button>
+                  <button
+                    class="relative size-6"
+                    (click)="updateMessageRating(message, 1)"
+                  >
+                    <img
+                      [src]="
+                        message.rating === 1
+                          ? 'assets/img/icon/mateX/good_rating_selected.svg'
+                          : 'assets/img/icon/mateX/good_rating_unselected.svg'
+                      "
+                      alt="good rating_icon"
+                    />
+                  </button>
+                  <button
+                    class="relative size-6"
+                    (click)="updateMessageRating(message, -1)"
+                  >
+                    <img
+                      [src]="
+                        message.rating === -1
+                          ? 'assets/img/icon/mateX/bad_rating_selected.svg'
+                          : 'assets/img/icon/mateX/bad_rating_unselected.svg'
+                      "
+                      alt="bad_rating_icon"
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="flex-1"></div>
+
+    <!-- Chat section bottom bar -->
+    <div
+      class="flex h-20 items-center justify-center border-t border-background-200 pt-3.5 bottom-0"
+    >
+      <div
+        class="flex h-16 shrink grow basis-0 items-center justify-start gap-5 rounded-md bg-background-500/50 p-2.5"
+      >
+        <input
+          title="Chat Input"
+          class="flex h-12 flex-1 items-center space-x-4 rounded-md border border-misc-stroke-input bg-transparent p-2.5 shadow-inner focus:border-primary-500 focus:outline-none focus:ring-0"
+          type="text"
+          [(ngModel)]="userInput"
+          [placeholder]="'Type your message...'"
+          (keyup.enter)="sendMessage()"
+        />
+        <button
+          [disabled]="userInput.trim().length === 0"
+          class="flex size-7 items-center justify-center rounded-full bg-primary-500 transition-all disabled:cursor-not-allowed disabled:opacity-50"
+          (click)="sendMessage()"
+        >
+          <img src="assets/img/icon/mateX/send.svg" alt="send_message" />
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
